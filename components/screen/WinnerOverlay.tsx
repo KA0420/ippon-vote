@@ -32,12 +32,16 @@ export const WinnerOverlay: React.FC<WinnerOverlayProps> = ({
 
         <div className="bg-neutral-950 text-yellow-400 rounded-2xl py-8 px-6 border-4 border-neutral-800 shadow-inner">
           {isFinal ? (
-            <h1 className="text-5xl md:text-7xl font-black tracking-tight">
-              🏆 優勝：{winner.name} さん 🏆
+            <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">
+              <span className="block text-2xl md:text-4xl mb-2">🏆 優勝 🏆</span>
+              <span className="block whitespace-nowrap">{winner.name} さん</span>
             </h1>
           ) : (
-            <h1 className="text-4xl md:text-6xl font-black tracking-tight">
-              {STAGE_NAMES[stage]} 1位通過：{winner.name} さん！
+            <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">
+              <span className="block text-2xl md:text-4xl mb-2">
+                {STAGE_NAMES[stage]} 1位通過
+              </span>
+              <span className="block whitespace-nowrap">{winner.name} さん！</span>
             </h1>
           )}
         </div>
