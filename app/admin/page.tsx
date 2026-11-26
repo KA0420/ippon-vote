@@ -206,8 +206,8 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    if (!gameState || gameState.status !== "voting") return;
-    if (!gameState.activePlayerId) return;
+    if (!gameState || !gameState.activePlayerId) return;
+    if (gameState.status === "ippon") return;
 
     const required = getRequiredVotes(
       gameState.fixedDenominator,
@@ -281,7 +281,28 @@ export default function AdminPage() {
   };
 
   const handleSelectPlayer = async (playerId: string) => {
-    if (!gameState || gameState.status === "voting" || stageWinner) return;
+    if (
+      !gameState ||
+      gameState.status === "voting" ||
+      gameState.status === "ippon" ||
+      stageWinner
+    ) {
+      return;
+    }
+
+    if (gameState.activePlayerId === playerId) {
+      judgingLockRef.current = null;
+      await update(ref(db, "gameState"), {
+        activePlayerId: null,
+        status: "idle",
+        roundId: "round_" + Date.now(),
+        votingStartedAt: null,
+        ipponAchievedAt: null,
+      });
+      return;
+    }
+
+    judgingLockRef.current = null;
     await update(ref(db, "gameState"), {
       activePlayerId: playerId,
       status: "ready",
@@ -320,12 +341,28 @@ export default function AdminPage() {
   };
 
   const handleAddDummyVotes = async (count: number) => {
-    if (!gameState?.roundId || stageWinner) return;
-    const updates: Record<string, boolean> = {};
+    if (!gameState?.roundId || !settings || stageWinner) return;
+
+    const currentDenom =
+      settings.denominatorMode === "auto"
+        ? Math.max(1, onlineCount)
+        : Math.max(1, settings.manualDenominator);
+
+    const updates: Record<string, unknown> = {};
     const now = Date.now();
     for (let i = 0; i < count; i++) {
       updates[`votes/${gameState.roundId}/dummy_${now}_${i}`] = true;
     }
+
+    if (
+      gameState.status !== "voting" &&
+      gameState.status !== "ippon" &&
+      gameState.status !== "failed"
+    ) {
+      updates["gameState/fixedDenominator"] = currentDenom;
+      updates["gameState/fixedThresholdPercent"] = settings.thresholdPercent;
+    }
+
     await update(ref(db), updates);
   };
 
@@ -729,7 +766,11 @@ export default function AdminPage() {
               <button
                 key={p.id}
                 onClick={() => handleSelectPlayer(p.id)}
-                disabled={gameState.status === "voting" || !!stageWinner}
+                disabled={
+                  gameState.status === "voting" ||
+                  gameState.status === "ippon" ||
+                  !!stageWinner
+                }
                 className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isSelected
                     ? "bg-yellow-400 text-neutral-950 border-white font-black scale-[1.02]"
@@ -738,7 +779,7 @@ export default function AdminPage() {
               >
                 <div className="text-base font-black truncate">{p.name}</div>
                 <div className="text-xs font-bold opacity-80 mt-1">
-                  現在 {score} / 10 本
+                  現在 {score} / 10 本 {isSelected ? "（再クリックで解除）" : ""}
                 </div>
               </button>
             );
